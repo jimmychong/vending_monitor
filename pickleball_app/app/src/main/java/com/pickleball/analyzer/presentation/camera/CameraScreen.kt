@@ -134,9 +134,8 @@ fun CameraScreen(
                         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
                         cameraProviderFuture.addListener({
                             val cameraProvider = cameraProviderFuture.get()
-                            val preview = Preview.Builder().build().also {
-                                it.surfaceProvider = previewView.surfaceProvider
-                            }
+                            val preview = Preview.Builder().build()
+                            preview.setSurfaceProvider(previewView.getSurfaceProvider())
                             val capture = viewModel.recordingManagerInstance.createVideoCapture()
                             videoCapture = capture
 

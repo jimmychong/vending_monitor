@@ -30,12 +30,7 @@ class VideoRecordingManager @Inject constructor(
 
     fun createVideoCapture(): VideoCapture<Recorder> {
         val recorder = Recorder.Builder()
-            .setQualitySelector(
-                QualitySelector.from(
-                    Quality.FHD,
-                    QualitySelector.FALLBACK_STRATEGY_LOWER,
-                ),
-            )
+            .setQualitySelector(QualitySelector.from(Quality.FHD))
             .build()
         return VideoCapture.withOutput(recorder)
     }
