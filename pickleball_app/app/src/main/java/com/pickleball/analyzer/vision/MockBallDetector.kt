@@ -17,7 +17,7 @@ class MockBallDetector : BallDetector {
 
         // Simulate ball moving across court in a sine arc
         val x = (0.15 + cycle * 0.7).toFloat().coerceIn(0f, 1f)
-        val y = (0.3 + 0.4 * sin(cycle * PI * 2).toFloat()).coerceIn(0f, 1f)
+        val y = (0.3 + 0.4 * sin(cycle * PI * 2)).toFloat().coerceIn(0f, 1f)
 
         // Occasional missed frames (~10%)
         if ((timestampMs / FRAME_MS) % 11 == 0L) return null

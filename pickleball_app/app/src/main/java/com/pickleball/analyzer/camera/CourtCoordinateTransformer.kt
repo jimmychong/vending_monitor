@@ -1,7 +1,6 @@
 package com.pickleball.analyzer.camera
 
 import android.graphics.Matrix
-import android.graphics.PointF
 import com.pickleball.analyzer.domain.model.CourtCalibration
 import com.pickleball.analyzer.domain.model.CourtModel
 import com.pickleball.analyzer.domain.model.CourtPoint
@@ -43,28 +42,25 @@ class CourtCoordinateTransformer(
     }
 
     private fun buildImageToCourtMatrix(): Matrix {
-        val src = calibration.corners.map { it.toPointF() }.toTypedArray()
-        val dst = arrayOf(
-            PointF(0f, 0f),
-            PointF(1f, 0f),
-            PointF(1f, 1f),
-            PointF(0f, 1f),
-        )
+        val src = pointsToFloatArray(calibration.corners)
+        val dst = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
         val matrix = Matrix()
         matrix.setPolyToPoly(src, 0, dst, 0, 4)
         return matrix
     }
 
     private fun buildCourtToImageMatrix(): Matrix {
-        val src = arrayOf(
-            PointF(0f, 0f),
-            PointF(1f, 0f),
-            PointF(1f, 1f),
-            PointF(0f, 1f),
-        )
-        val dst = calibration.corners.map { it.toPointF() }.toTypedArray()
+        val src = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f)
+        val dst = pointsToFloatArray(calibration.corners)
         val matrix = Matrix()
         matrix.setPolyToPoly(src, 0, dst, 0, 4)
         return matrix
+    }
+
+    private fun pointsToFloatArray(points: List<CourtPoint>): FloatArray {
+        return FloatArray(points.size * 2) { index ->
+            val point = points[index / 2]
+            if (index % 2 == 0) point.x else point.y
+        }
     }
 }
