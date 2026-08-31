@@ -1,0 +1,13 @@
+# Pickleball ball detection dataset
+# Update paths after running split_by_session.py
+
+path: ./dataset  # root containing images/ and labels/
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: pickleball
+
+# Single class — ball only (Phase 2)
+nc: 1

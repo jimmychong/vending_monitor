@@ -1,0 +1,15 @@
+# Large files — do not commit
+*.pt
+*.onnx
+*.tflite
+images/
+labels/
+raw/
+train/
+val/
+test/
+venv/
+__pycache__/
+*.jpg
+*.png
+*.mp4
