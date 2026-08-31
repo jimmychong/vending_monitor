@@ -11,6 +11,7 @@ data class TrajectoryPoint(
     val courtX: Float,
     val courtY: Float,
     val timestampMs: Long,
+    val trackingStatus: TrackingStatus = TrackingStatus.DETECTED,
 )
 
 data class BallTrajectory(

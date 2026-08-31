@@ -55,8 +55,13 @@ fun VideoAnalysisOverlay(
 
             val currentBall = trajectory.lastOrNull { it.timestampMs <= currentTimestampMs }
             currentBall?.let {
+                val color = when (it.trackingStatus) {
+                    com.pickleball.analyzer.domain.model.TrackingStatus.DETECTED -> Color.Yellow
+                    com.pickleball.analyzer.domain.model.TrackingStatus.PREDICTED -> Color.Cyan
+                    com.pickleball.analyzer.domain.model.TrackingStatus.LOST -> Color.Red
+                }
                 drawCircle(
-                    color = Color.Yellow,
+                    color = color,
                     radius = 12f,
                     center = Offset(it.imageX, it.imageY),
                 )
@@ -100,7 +105,7 @@ fun ShotLabel(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = "${shotType.displayLabel()}\n${"%.0f".format(speedKmh)} KM/H",
+        text = "${shotType.displayLabel()}\nEST. ${"%.0f".format(speedKmh)} KM/H",
         modifier = modifier,
         style = MaterialTheme.typography.headlineMedium.copy(
             fontWeight = FontWeight.Bold,

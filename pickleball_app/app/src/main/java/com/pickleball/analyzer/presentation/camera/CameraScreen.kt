@@ -6,9 +6,11 @@ import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -46,7 +49,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.Recorder
+import com.pickleball.analyzer.domain.model.TrackingStatus
+import com.pickleball.analyzer.ui.components.DebugTrackingOverlay
 import kotlinx.coroutines.delay
+import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +65,8 @@ fun CameraScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val liveState by viewModel.liveState.collectAsStateWithLifecycle()
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -139,6 +147,15 @@ fun CameraScreen(
                             val capture = viewModel.recordingManagerInstance.createVideoCapture()
                             videoCapture = capture
 
+                            val imageAnalysis = ImageAnalysis.Builder()
+                                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                .build()
+                            imageAnalysis.setAnalyzer(
+                                analysisExecutor,
+                                viewModel.liveBallImageAnalyzer,
+                            )
+
                             try {
                                 cameraProvider.unbindAll()
                                 cameraProvider.bindToLifecycle(
@@ -146,12 +163,36 @@ fun CameraScreen(
                                     CameraSelector.DEFAULT_BACK_CAMERA,
                                     preview,
                                     capture,
+                                    imageAnalysis,
                                 )
                             } catch (_: Exception) {
                                 viewModel.setError("Failed to bind camera")
                             }
                         }, ContextCompat.getMainExecutor(context))
                     },
+                )
+            }
+
+            // Live ball tracking overlay
+            liveState.trackedBall?.let { ball ->
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = ball.normalizedX * size.width
+                    val cy = ball.normalizedY * size.height
+                    val color = when (ball.trackingStatus) {
+                        TrackingStatus.DETECTED -> Color.Yellow
+                        TrackingStatus.PREDICTED -> Color.Cyan
+                        TrackingStatus.LOST -> Color.Red
+                    }
+                    drawCircle(color = color, radius = 14f, center = Offset(cx, cy))
+                }
+            }
+
+            if (uiState.debugMode) {
+                DebugTrackingOverlay(
+                    state = liveState,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp),
                 )
             }
 
@@ -182,6 +223,10 @@ fun CameraScreen(
                 ) {
                     Button(onClick = onNavigateCalibration) {
                         Text("Calibration")
+                    }
+
+                    Button(onClick = { viewModel.toggleDebugMode() }) {
+                        Text(if (uiState.debugMode) "Debug ON" else "Debug")
                     }
 
                     Button(

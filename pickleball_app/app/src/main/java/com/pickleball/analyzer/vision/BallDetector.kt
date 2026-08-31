@@ -4,5 +4,8 @@ import android.graphics.Bitmap
 import com.pickleball.analyzer.domain.model.BallDetection
 
 interface BallDetector {
-    fun detect(frame: Bitmap, timestampMs: Long): BallDetection?
+    suspend fun detect(frame: Bitmap, timestampMs: Long): BallDetection?
+
+    /** Whether this detector uses a real trained model (vs mock). */
+    val isRealModel: Boolean get() = false
 }

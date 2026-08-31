@@ -23,7 +23,10 @@ class BallSpeedEstimatorTest {
             imageHeight = 100,
         )
         val transformer = CourtCoordinateTransformer(calibration)
-        estimator = BallSpeedEstimator(transformer)
+        estimator = BallSpeedEstimator(
+            transformer,
+            SpeedEstimationConfig(minSpeedKmh = 5f, maxSpeedKmh = 120f),
+        )
     }
 
     @Test

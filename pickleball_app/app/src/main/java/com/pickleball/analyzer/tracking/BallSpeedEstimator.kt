@@ -6,21 +6,17 @@ import com.pickleball.analyzer.domain.model.TrajectoryPoint
 import kotlin.math.hypot
 
 /**
- * Estimates ball speed from consecutive tracked positions in real-world court coordinates.
- * Speeds are labeled as ESTIMATED — not radar-accurate.
+ * Estimates ball speed from tracked positions in real-world court coordinates.
+ * Results are ESTIMATED — not radar-accurate.
  */
 class BallSpeedEstimator(
     private val transformer: CourtCoordinateTransformer,
+    private val config: SpeedEstimationConfig = SpeedEstimationConfig(),
     private val courtModel: CourtModel = CourtModel(),
-    private val maxSpeedKmh: Float = MAX_REALISTIC_SPEED_KMH,
-    private val smoothingWindow: Int = 3,
 ) {
     private val recentSpeeds = ArrayDeque<Float>()
 
-    fun estimateSpeed(
-        previous: TrajectoryPoint,
-        current: TrajectoryPoint,
-    ): Float? {
+    fun estimateSpeed(previous: TrajectoryPoint, current: TrajectoryPoint): Float? {
         val deltaMs = current.timestampMs - previous.timestampMs
         if (deltaMs <= 0) return null
 
@@ -32,15 +28,16 @@ class BallSpeedEstimator(
             (currWorld.y - prevWorld.y).toDouble(),
         ).toFloat()
 
-        val speedFps = distanceFeet / (deltaMs / 1000f)
-        val speedKmh = speedFps * FEET_PER_SECOND_TO_KMH
+        if (distanceFeet < config.minimumTravelDistanceFeet) return smoothedSpeed()
 
-        if (speedKmh > maxSpeedKmh || speedKmh < MIN_REALISTIC_SPEED_KMH) {
+        val speedKmh = (distanceFeet / (deltaMs / 1000f)) * FEET_PER_SECOND_TO_KMH
+
+        if (speedKmh > config.maxSpeedKmh || speedKmh < config.minSpeedKmh) {
             return smoothedSpeed()
         }
 
         recentSpeeds.addLast(speedKmh)
-        while (recentSpeeds.size > smoothingWindow) {
+        while (recentSpeeds.size > config.smoothingWindow) {
             recentSpeeds.removeFirst()
         }
         return smoothedSpeed()
@@ -56,8 +53,6 @@ class BallSpeedEstimator(
     }
 
     companion object {
-        const val MAX_REALISTIC_SPEED_KMH = 120f
-        const val MIN_REALISTIC_SPEED_KMH = 5f
         private const val FEET_PER_SECOND_TO_KMH = 1.09728f
     }
 }

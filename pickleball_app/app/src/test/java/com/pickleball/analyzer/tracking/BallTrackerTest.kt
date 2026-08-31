@@ -11,41 +11,52 @@ class BallTrackerTest {
 
     @Before
     fun setup() {
-        tracker = BallTracker()
+        tracker = BallTracker(BallTrackingConfig(maxMissedFrames = 5))
     }
 
     @Test
-    fun track_firstDetection_returnsPosition() {
-        val detection = BallDetection(100f, 200f, 0.9f, 0L)
-        val tracked = tracker.track(detection)
-        assertThat(tracked).isNotNull()
-        assertThat(tracked!!.imageX).isWithin(1f).of(100f)
-        assertThat(tracked.imageY).isWithin(1f).of(200f)
+    fun track_firstDetection_returnsDetectedState() {
+        val detection = BallDetection(0.5f, 0.5f, 0.9f, 0L)
+        val state = tracker.track(detection)
+        assertThat(state).isNotNull()
+        assertThat(state!!.trackingStatus.name).isEqualTo("DETECTED")
+        assertThat(state!!.normalizedX).isWithin(0.01f).of(0.5f)
+        assertThat(state.normalizedY).isWithin(0.01f).of(0.5f)
     }
 
     @Test
-    fun track_missingDetection_returnsPredictedPosition() {
-        tracker.track(BallDetection(100f, 200f, 0.9f, 0L))
-        tracker.track(BallDetection(110f, 190f, 0.85f, 100L))
-        val tracked = tracker.track(null)
-        assertThat(tracked).isNotNull()
-        assertThat(tracked!!.trackingConfidence).isLessThan(1f)
+    fun track_missingDetection_returnsPredictedState() {
+        tracker.track(BallDetection(0.5f, 0.5f, 0.9f, 0L))
+        tracker.track(BallDetection(0.52f, 0.48f, 0.85f, 100L))
+        val state = tracker.track(null)
+        assertThat(state).isNotNull()
+        assertThat(state!!.trackingStatus.name).isEqualTo("PREDICTED")
+        assertThat(state.missedFrames).isAtLeast(1)
     }
 
     @Test
     fun track_noisyDetection_smoothsPosition() {
-        tracker.track(BallDetection(100f, 200f, 0.9f, 0L))
-        val tracked = tracker.track(BallDetection(150f, 250f, 0.7f, 100L))
-        assertThat(tracked).isNotNull()
-        assertThat(tracked!!.imageX).isLessThan(150f)
-        assertThat(tracked.imageX).isGreaterThan(100f)
+        tracker.track(BallDetection(0.5f, 0.5f, 0.9f, 0L))
+        val state = tracker.track(BallDetection(0.8f, 0.8f, 0.7f, 100L))
+        assertThat(state).isNotNull()
+        // Outlier rejection — should not jump to 0.8
+        assertThat(state!!.normalizedX).isLessThan(0.75f)
+    }
+
+    @Test
+    fun track_exceedsMaxMissedFrames_returnsLost() {
+        tracker.track(BallDetection(0.5f, 0.5f, 0.9f, 0L))
+        repeat(6) {
+            tracker.track(null)
+        }
+        val state = tracker.currentState()
+        assertThat(state).isNull()
     }
 
     @Test
     fun reset_clearsState() {
-        tracker.track(BallDetection(100f, 200f, 0.9f, 0L))
+        tracker.track(BallDetection(0.5f, 0.5f, 0.9f, 0L))
         tracker.reset()
-        val tracked = tracker.track(null)
-        assertThat(tracked).isNull()
+        assertThat(tracker.currentState()).isNull()
     }
 }

@@ -8,8 +8,9 @@ import com.pickleball.analyzer.domain.model.CourtCalibration
 import com.pickleball.analyzer.domain.model.ShotType
 import com.pickleball.analyzer.domain.model.TrajectoryPoint
 import com.pickleball.analyzer.tracking.BallSpeedEstimator
-import com.pickleball.analyzer.tracking.BallTracker
-import com.pickleball.analyzer.vision.BallDetector
+import com.pickleball.analyzer.tracking.SpeedEstimationConfig
+import com.pickleball.analyzer.domain.model.TrackingStatus
+import com.pickleball.analyzer.vision.BallDetectionPipeline
 import com.pickleball.analyzer.vision.HeuristicShotClassifier
 import com.pickleball.analyzer.vision.PlayerDetector
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +30,11 @@ enum class AnalysisStage {
 @Singleton
 class VideoAnalyzer @Inject constructor(
     private val frameExtractor: FrameExtractor,
-    private val ballDetector: BallDetector,
+    private val ballPipeline: BallDetectionPipeline,
     private val playerDetector: PlayerDetector,
     private val config: AnalysisConfig,
+    private val shotConfig: ShotDetectionConfig,
+    private val speedConfig: SpeedEstimationConfig,
 ) {
     suspend fun analyze(
         videoUri: Uri,
@@ -43,40 +46,37 @@ class VideoAnalyzer @Inject constructor(
         val durationMs = frameExtractor.getVideoDurationMs(videoUri)
 
         val transformer = CourtCoordinateTransformer(calibration)
-        val ballTracker = BallTracker()
-        val speedEstimator = BallSpeedEstimator(transformer)
+        val speedEstimator = BallSpeedEstimator(transformer, speedConfig)
         val shotClassifier = HeuristicShotClassifier()
-        val shotDetector = ShotDetector(transformer, speedEstimator, shotClassifier, config)
+        val shotDetector = ShotDetector(transformer, speedEstimator, shotClassifier, shotConfig)
+
+        ballPipeline.reset()
+        ballPipeline.setCourtCalibration(calibration)
 
         val trajectoryPoints = mutableListOf<TrajectoryPoint>()
         val allPlayerDetections = mutableListOf<com.pickleball.analyzer.domain.model.PlayerDetection>()
 
         frames.forEachIndexed { index, (timestampMs, bitmap) ->
-            onProgress(
-                AnalysisStage.BALL_DETECTION,
-                index.toFloat() / frames.size,
-            )
+            onProgress(AnalysisStage.BALL_DETECTION, index.toFloat() / frames.size)
 
-            val detection = ballDetector.detect(bitmap, timestampMs)
-            val tracked = ballTracker.track(detection)
-
-            if (tracked != null) {
-                val court = transformer.imageToCourt(tracked.imageX, tracked.imageY)
+            val tracked = ballPipeline.processFrame(bitmap, timestampMs, forceInference = true)
+            if (tracked != null && tracked.trackingStatus != TrackingStatus.LOST) {
+                val imageX = tracked.normalizedX * bitmap.width
+                val imageY = tracked.normalizedY * bitmap.height
+                val court = transformer.imageToCourt(imageX, imageY)
                 trajectoryPoints.add(
                     TrajectoryPoint(
-                        imageX = tracked.imageX,
-                        imageY = tracked.imageY,
+                        imageX = imageX,
+                        imageY = imageY,
                         courtX = court.x,
                         courtY = court.y,
                         timestampMs = tracked.timestampMs,
+                        trackingStatus = tracked.trackingStatus,
                     ),
                 )
             }
 
-            onProgress(
-                AnalysisStage.PLAYER_DETECTION,
-                index.toFloat() / frames.size,
-            )
+            onProgress(AnalysisStage.PLAYER_DETECTION, index.toFloat() / frames.size)
             allPlayerDetections.addAll(playerDetector.detect(bitmap, timestampMs))
             bitmap.recycle()
         }

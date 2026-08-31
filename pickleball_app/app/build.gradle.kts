@@ -98,6 +98,9 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
+    // TensorFlow Lite — Apache 2.0 (mobile inference, no Ultralytics in APK)
+    implementation("org.tensorflow:tensorflow-lite:2.14.0")
+
     // Unit tests
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")

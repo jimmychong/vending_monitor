@@ -5,6 +5,7 @@ import com.pickleball.analyzer.domain.model.CourtCalibration
 import com.pickleball.analyzer.domain.model.CourtPoint
 import com.pickleball.analyzer.domain.model.TrajectoryPoint
 import com.pickleball.analyzer.tracking.BallSpeedEstimator
+import com.pickleball.analyzer.tracking.SpeedEstimationConfig
 import com.pickleball.analyzer.vision.HeuristicShotClassifier
 import com.google.common.truth.Truth.assertThat
 import org.junit.Before
@@ -25,27 +26,29 @@ class ShotDetectorTest {
             imageHeight = 100,
         )
         val transformer = CourtCoordinateTransformer(calibration)
-        val speedEstimator = BallSpeedEstimator(transformer)
+        val speedEstimator = BallSpeedEstimator(transformer, SpeedEstimationConfig())
         val classifier = HeuristicShotClassifier()
         shotDetector = ShotDetector(
             transformer = transformer,
             speedEstimator = speedEstimator,
             shotClassifier = classifier,
-            config = AnalysisConfig(
-                directionChangeThreshold = 0.5f,
+            config = ShotDetectionConfig(
+                directionChangeThreshold = 0.3f,
                 minShotIntervalMs = 100L,
+                minVelocityNormalized = 0.01f,
+                playerHitZoneCourtY = 0.5f,
             ),
         )
     }
 
     @Test
-    fun detectShots_directionChange_detectsShot() {
+    fun detectShots_directionChangeInHitZone_detectsShot() {
         val trajectory = listOf(
             TrajectoryPoint(10f, 90f, 0.1f, 0.9f, 0L),
-            TrajectoryPoint(30f, 70f, 0.3f, 0.7f, 100L),
-            TrajectoryPoint(50f, 50f, 0.5f, 0.5f, 200L),
-            TrajectoryPoint(30f, 30f, 0.3f, 0.3f, 300L),
-            TrajectoryPoint(10f, 10f, 0.1f, 0.1f, 400L),
+            TrajectoryPoint(30f, 75f, 0.3f, 0.75f, 100L),
+            TrajectoryPoint(50f, 60f, 0.5f, 0.6f, 200L),
+            TrajectoryPoint(30f, 45f, 0.3f, 0.45f, 300L),
+            TrajectoryPoint(10f, 30f, 0.1f, 0.3f, 400L),
         )
         val shots = shotDetector.detectShots(trajectory, emptyList())
         assertThat(shots).isNotEmpty()
